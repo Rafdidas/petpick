@@ -1,0 +1,25 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.home {
+  padding-block: $sp-xl;
+
+  &__headline {
+    font-size: $text-headline;
+    font-weight: 700;
+    line-height: 1.13;
+    margin-bottom: $sp-sm;
+  }
+
+  &__body {
+    font-size: $text-body;
+    font-weight: 400;
+    color: $color-muted;
+    max-width: 480px;
+  }
+
+  &__cta {
+    @include btn-ghost;
+    margin-top: $sp-xl;
+  }
+}

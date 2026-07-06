@@ -1,0 +1,16 @@
+@use "../abstracts/variables" as *;
+
+.admin {
+  padding: $sp-xl $sp-margin;
+
+  &__headline {
+    font-size: $text-subhead;
+    font-weight: 700;
+    margin-bottom: $sp-sm;
+  }
+
+  &__body {
+    font-size: $text-body;
+    color: $color-muted;
+  }
+}

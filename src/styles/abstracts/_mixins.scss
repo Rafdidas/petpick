@@ -1,0 +1,96 @@
+@use "sass:map";
+@use "variables" as *;
+
+// 반응형 — 모바일 퍼스트 (min-width)
+@mixin from-tablet {
+  @media (min-width: $bp-tablet) {
+    @content;
+  }
+}
+
+@mixin from-desktop {
+  @media (min-width: $bp-desktop) {
+    @content;
+  }
+}
+
+@mixin from-desktop-lg {
+  @media (min-width: $bp-desktop-lg) {
+    @content;
+  }
+}
+
+// 고스트 아웃라인 버튼 (docs/DESIGN.md §4 — 워크호스 CTA)
+@mixin btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 16px 16px 16px 20px;
+  background: $color-canvas;
+  color: $color-ink;
+  border: 1px solid $color-hairline;
+  border-radius: $radius-md;
+  font-family: $font-family;
+  font-size: $text-cta;
+  font-weight: 700;
+  transition: border-color $motion-quick $ease-out;
+
+  &:hover {
+    border-color: $color-ink;
+  }
+
+  &:disabled,
+  &.btn--disabled {
+    opacity: 0.4;
+    border-color: $color-hairline; // 비활성 상태에서도 보더색 유지 (재활성 시 지오메트리 안정)
+  }
+}
+
+// 인버티드 솔리드 버튼 (docs/DESIGN.md §4 — 최우선 CTA, 화면당 1~2회만 사용)
+@mixin btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 31px;
+  padding: 4px 8px 4px 14px;
+  background: $color-ink;
+  color: $color-canvas;
+  border: none;
+  border-radius: $radius-sm;
+  font-family: $font-family;
+  font-size: $text-body;
+  font-weight: 400;
+  transition: background $motion-quick $ease-out;
+
+  &:hover {
+    background: lighten($color-ink, 4%);
+  }
+
+  &:disabled,
+  &.btn--disabled {
+    opacity: 0.4;
+  }
+}
+
+// 스켈레톤 블록 — 시머 금지, 플랫 페이드 펄스만
+@mixin skeleton {
+  background: $color-skeleton;
+  border-radius: 0;
+  animation: skeleton-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}

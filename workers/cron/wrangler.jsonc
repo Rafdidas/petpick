@@ -1,0 +1,31 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "petpick-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-06",
+  "compatibility_flags": ["nodejs_compat"],
+  // Cron 스케줄은 전부 UTC 기준 (설계서 3장·9장 참고). KST = UTC+9.
+  "triggers": {
+    "crons": [
+      "0 19 * * *", // KST 04:00 — 구독 자동결제 배치
+      "0 20 * * *", // KST 05:00 — 결제 실패 재시도 (D+1, D+3)
+      "0 15 * * *", // KST 00:00 — PENDING 주문 만료 · 배송완료 7일 경과 자동 구매확정
+      "0 16 1 * *" // 매월 1일 KST 01:00 — 등급 재산정
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "petpick-db",
+      // TODO: 루트 wrangler.jsonc와 동일한 database_id로 교체 (같은 DB 공유)
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SESSION_KV",
+      // TODO: 루트 wrangler.jsonc와 동일한 KV id로 교체
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ]
+}

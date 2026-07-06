@@ -1,0 +1,39 @@
+{
+  "name": "petpick",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply petpick-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply petpick-db --remote",
+    "cron:dev": "wrangler dev --config workers/cron/wrangler.jsonc",
+    "cron:deploy": "wrangler deploy --config workers/cron/wrangler.jsonc"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2",
+    "next": "16.2.10",
+    "pretendard": "^1.3.9",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@opennextjs/cloudflare": "^1.20.1",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.10",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.10",
+    "sass": "^1.101.0",
+    "typescript": "^5",
+    "wrangler": "^4.107.0"
+  }
+}

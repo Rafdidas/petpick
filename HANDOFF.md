@@ -38,9 +38,18 @@
 ## 4. 마일스톤과 현재 위치
 
 ```
-[완료] 사업제안서 v3 → 시스템 설계서 → 화면설계서 → ★ 지금 여기
+[완료] 사업제안서 v3 → 시스템 설계서 → 화면설계서 → 프로젝트 스캐폴딩 → ★ 지금 여기
 [다음] M1 구현 계획서 작성 → M1 커머스 코어 → M2 구독 → M3 혜택 → M4 운영 완성
 ```
+
+**스캐폴딩 완료 내역** (`npm run build` / `npm run lint` / `tsc --noEmit` 전부 통과 확인):
+- Next.js 16 (App Router) + TypeScript + Turbopack, `src/app/(shop)`·`src/app/admin`·`src/app/api/v1` 라우트 골격 + 자리표시자 페이지(홈·어드민 대시보드·헬스체크 API)
+- SCSS(BEM) 토큰 시스템: `src/styles/abstracts`(변수·믹스인, docs/DESIGN.md 값 이식) / `base`(reset·global) / `components`·`pages`. 모듈 CSS 미사용, Pretendard Variable 폰트 연결
+- Drizzle 설정(`drizzle.config.ts`) + 스키마 단일 소스 자리(`src/db/schema.ts`, 아직 테이블 없음 — M1에서 채움)
+- Cloudflare 배포 설정: `wrangler.jsonc`(D1·KV·R2 바인딩 자리, id는 플레이스홀더) + `open-next.config.ts` + `next.config.ts`의 `initOpenNextCloudflareForDev` dev 전용 가드
+- 초소형 Cron Worker 골격(`workers/cron/`) — 4개 크론 트리거(UTC 기준) 자리표시자, 별도 tsconfig로 워커 전역 타입 분리
+
+**알려진 환경 이슈 (workerd on Windows)**: 이 개발 환경(샌드박스 Bash/Windows)에서 `next dev` 실행 시 `initOpenNextCloudflareForDev()`가 로컬 D1/KV/R2 에뮬레이션을 위해 Miniflare(workerd)를 띄우는데, 네이티브 워커 바이너리가 `0xc0000005 access violation`으로 크래시한다. **Next.js dev 서버 자체와 바인딩을 쓰지 않는 라우트는 정상 동작**하지만(200 응답 확인함), D1/KV에 실제로 접근하는 코드는 로컬에서 이 크래시 때문에 막힐 수 있다. M1에서 DB 접근 코드를 짜기 전에 실제 개발 머신에서 재현되는지 먼저 확인할 것 — 재현되면 WSL2에서 `next dev`를 돌리거나 `wrangler dev`를 WSL2/Linux 컨테이너에서 실행하는 우회가 필요하다.
 
 - **M1 커머스 코어**: 회원·펫 프로필·상품·장바구니·주문·일반결제·배송·클레임·어드민 기본 — 이것만으로 오픈 가능
 - **M2 구독**: 빌링키·구독 CRUD·Cron 자동결제
@@ -70,6 +79,8 @@
 3. 배송 추적 자동화(스윗트래커류) — Phase 1은 송장번호+조회 링크만
 4. 서비스명 확정 및 일괄 교체
 5. 재무 계획(제안서 13장)과 KPI 대시보드 지표 정의 정합성 — 제안서 측 미작성 상태
+6. `wrangler.jsonc` / `workers/cron/wrangler.jsonc`의 D1·KV id가 플레이스홀더(`REPLACE_WITH_*`) — `wrangler d1 create petpick-db` · `wrangler kv namespace create SESSION_KV` 실행 후 양쪽 파일에 동일 id로 교체
+7. 로컬 workerd 크래시(4장 참고) — 실제 개발 머신에서 재현되는지 확인 필요
 
 ## 7. 새 작업자를 위한 컨텍스트 (설계에서 놓치기 쉬운 것)
 
@@ -84,11 +95,11 @@
 
 ## 8. 다음 단계 (권장 진행)
 
-1. 이 문서 + 설계서 2종 검토·승인
+1. ~~프로젝트 스캐폴딩~~ — 완료 (4장 참고)
 2. **M1 구현 계획서 작성** (superpowers writing-plans 워크플로우 — 태스크 단위 분해, TDD)
-3. 프로젝트 스캐폴딩: Next.js + @opennextjs/cloudflare + Drizzle + SCSS 구조 (설계서 3장 디렉토리 구조 준수)
-4. 외부 계정 체크리스트(5장) 병행 진행 — 특히 사업자등록 의존 항목은 리드타임 김
+3. 외부 계정 체크리스트(5장) 병행 진행 — 특히 사업자등록 의존 항목은 리드타임 김
+4. Cloudflare 리소스 실제 생성(D1·KV·R2) 및 `wrangler.jsonc` id 교체 (6장 오픈 이슈 6번)
 
 ## 9. 세션 이력
 
-- 2026-07-06: Notion 제안서 기반 브레인스토밍 → 요구사항 확정(Q&A) → 시스템 설계서 작성 → PM/PO/개발자 관점 보완(배송 분리·클레임·멱등성·알림톡 등 16건 반영) → 화면설계서·본 문서 작성. 전 과정 Claude Code 협업.
+- 2026-07-06: Notion 제안서 기반 브레인스토밍 → 요구사항 확정(Q&A) → 시스템 설계서 작성 → PM/PO/개발자 관점 보완(배송 분리·클레임·멱등성·알림톡 등 16건 반영) → 화면설계서·본 문서 작성 → GitHub 원격 연결(`Rafdidas/petpick`, `main` 브랜치) → **프로젝트 스캐폴딩**(Next.js+TS+Turbopack, SCSS/BEM 토큰 이식, Drizzle 설정, Cloudflare/OpenNext 배포 설정, Cron Worker 골격). 빌드·린트·타입체크 통과 확인, 로컬 workerd 크래시는 환경 이슈로 기록. 전 과정 Claude Code 협업.
