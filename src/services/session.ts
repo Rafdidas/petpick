@@ -32,6 +32,8 @@ export async function getSession(kv: SessionStore, token: string): Promise<Sessi
     return null;
   }
   if (typeof data?.userId !== "string") return null;
+  // role 필드가 정확히 "user" 또는 "admin"이어야 함
+  if (data.role !== "user" && data.role !== "admin") return null;
   // 슬라이딩 TTL: 접근할 때마다 만료를 30일 뒤로 갱신
   await kv.put(keyOf(token), raw, { expirationTtl: SESSION_TTL_SECONDS });
   return data;

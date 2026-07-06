@@ -34,4 +34,16 @@ describe("session service", () => {
     await kv.put("session:bad", "not-json");
     expect(await getSession(kv, "bad")).toBeNull();
   });
+
+  it("role 필드가 없으면 null을 반환한다", async () => {
+    const kv = createFakeKv();
+    await kv.put("session:norole", JSON.stringify({ userId: "u1" }));
+    expect(await getSession(kv, "norole")).toBeNull();
+  });
+
+  it("role이 유효하지 않으면 null을 반환한다", async () => {
+    const kv = createFakeKv();
+    await kv.put("session:badrole", JSON.stringify({ userId: "u1", role: "superadmin" }));
+    expect(await getSession(kv, "badrole")).toBeNull();
+  });
 });
