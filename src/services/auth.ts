@@ -4,7 +4,7 @@ import { ulid } from "ulidx";
 import type { Db } from "@/db/index";
 import { dbBatch } from "@/db/batch";
 import { users, userAgreements } from "@/db/schema";
-import { hashPassword } from "@/services/password";
+import { hashPassword, verifyPassword } from "@/services/password";
 
 export type PublicUser = { id: string; email: string; name: string; role: "user" | "admin" };
 
@@ -66,5 +66,14 @@ export async function signup(db: Db, input: SignupInput): Promise<AuthResult> {
     throw err;
   }
   const [row] = await db.select().from(users).where(eq(users.id, userId));
+  return { ok: true, user: toPublic(row) };
+}
+
+export async function login(db: Db, email: string, password: string): Promise<AuthResult> {
+  const [row] = await db.select().from(users).where(eq(users.email, email));
+  if (!row || row.passwordHash === null) return { ok: false, code: "INVALID_CREDENTIALS" };
+  const valid = await verifyPassword(password, row.passwordHash);
+  if (!valid) return { ok: false, code: "INVALID_CREDENTIALS" };
+  if (row.status === "withdrawn") return { ok: false, code: "WITHDRAWN" };
   return { ok: true, user: toPublic(row) };
 }
