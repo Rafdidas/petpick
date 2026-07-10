@@ -1,0 +1,120 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.auth {
+  max-width: 360px;
+  margin-inline: auto;
+  padding: $sp-margin $sp-page;
+
+  &__logo {
+    font-size: $text-card-title;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: $sp-xl;
+  }
+
+  &__field {
+    margin-bottom: $sp-base;
+  }
+
+  &__label {
+    display: block;
+    font-size: $text-caption;
+    font-weight: 700;
+    margin-bottom: $sp-xs;
+  }
+
+  &__input {
+    width: 100%;
+    height: 52px;
+    padding: 0 $sp-base;
+    border: 1px solid $color-hairline;
+    border-radius: $radius-md;
+    font-size: $text-body;
+
+    &--error {
+      border-color: $color-error;
+    }
+  }
+
+  &__help {
+    font-size: $text-product;
+    color: $color-muted;
+    margin-top: $sp-xs;
+  }
+
+  &__error {
+    font-size: $text-caption;
+    color: $color-error;
+    margin-top: $sp-xs;
+  }
+
+  &__submit {
+    width: 100%;
+    height: 52px;
+    background: $color-ink;
+    color: $color-canvas;
+    border-radius: $radius-sm;
+    font-size: $text-body;
+    font-weight: 700;
+    margin-top: $sp-sm;
+
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  // 카카오 공식 버튼 컬러 — 모노크롬 시스템의 유일한 허용 예외 (화면설계서 SC-08)
+  &__kakao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 52px;
+    background: #fee500;
+    color: rgba(0, 0, 0, 0.85);
+    border-radius: $radius-md;
+    font-size: $text-body;
+    font-weight: 700;
+    margin-top: $sp-md;
+  }
+
+  &__notice {
+    font-size: $text-product;
+    color: $color-muted;
+    margin-top: $sp-sm;
+    line-height: 1.5;
+  }
+
+  &__links {
+    display: flex;
+    justify-content: center;
+    gap: $sp-base;
+    margin-top: $sp-lg;
+    font-size: $text-cta;
+
+    a {
+      color: $color-muted;
+    }
+  }
+
+  &__agreements {
+    margin-block: $sp-base;
+    display: flex;
+    flex-direction: column;
+    gap: $sp-sm;
+  }
+
+  &__agreement {
+    display: flex;
+    align-items: center;
+    gap: $sp-sm;
+    font-size: $text-cta;
+
+    input {
+      width: 18px;
+      height: 18px;
+      accent-color: $color-ink;
+    }
+  }
+}
