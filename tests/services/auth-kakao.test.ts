@@ -47,6 +47,24 @@ describe("kakaoLogin", () => {
     const [row] = await db.select().from(users).where(eq(users.kakaoId, "k777"));
     expect(row.email).toBe("kakao_k777@placeholder.petpick");
   });
+
+  it("동시에 같은 kakao_id로 로그인하면 둘 다 성공하고 사용자는 하나만 생성된다 (throw 없음)", async () => {
+    const db = createTestDb();
+    // 두 kakaoLogin() 호출 모두 아직 아무도 insert하지 않은 시점에 byKakao 체크를
+    // 통과할 수 있다 — SELECT-then-INSERT가 원자적이지 않기 때문. 이 테스트는
+    // users.kakao_id의 unique 제약 위반이 kakaoLogin() 밖으로 새어나가지 않고
+    // 정상 로그인 결과로 수렴하는지 검증한다.
+    const profile = { kakaoId: "k555", email: "race@petpick.kr", nickname: "동시로그인" };
+    const [first, second] = await Promise.all([kakaoLogin(db, profile), kakaoLogin(db, profile)]);
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(first.user.id).toBe(second.user.id);
+
+    const rows = await db.select().from(users).where(eq(users.kakaoId, "k555"));
+    expect(rows).toHaveLength(1);
+  });
 });
 
 describe("buildKakaoAuthorizeUrl", () => {

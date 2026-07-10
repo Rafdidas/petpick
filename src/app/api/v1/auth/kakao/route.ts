@@ -1,6 +1,6 @@
 import { buildKakaoAuthorizeUrl } from "@/lib/kakao";
 
-export async function GET(request: Request): Promise<Response> {
+export async function GET(): Promise<Response> {
   const clientId = process.env.KAKAO_REST_API_KEY;
   const redirectUri = process.env.KAKAO_REDIRECT_URI;
   if (!clientId || !redirectUri) {

@@ -96,20 +96,31 @@ export async function kakaoLogin(db: Db, profile: KakaoProfile): Promise<AuthRes
   }
 
   const userId = ulid();
-  await dbBatch(db, [
-    db.insert(users).values({
-      id: userId,
-      email,
-      kakaoId: profile.kakaoId,
-      name: profile.nickname,
-    }),
-    // 카카오 가입도 약관 동의 이력 필수 — 로그인 버튼 하단 고지 문구로 동의 갈음 (SC-08)
-    db.insert(userAgreements).values([
-      { userId, type: "tos", agreed: true },
-      { userId, type: "privacy", agreed: true },
-      { userId, type: "marketing", agreed: false },
-    ]),
-  ]);
+  try {
+    await dbBatch(db, [
+      db.insert(users).values({
+        id: userId,
+        email,
+        kakaoId: profile.kakaoId,
+        name: profile.nickname,
+      }),
+      // 카카오 가입도 약관 동의 이력 필수 — 로그인 버튼 하단 고지 문구로 동의 갈음 (SC-08)
+      db.insert(userAgreements).values([
+        { userId, type: "tos", agreed: true },
+        { userId, type: "privacy", agreed: true },
+        { userId, type: "marketing", agreed: false },
+      ]),
+    ]);
+  } catch (err) {
+    // SELECT-then-INSERT는 원자적이지 않다 — 두 요청이 동시에 같은 kakao_id로
+    // 로그인을 시도하면 둘 다 byKakao 체크를 통과한 뒤 users.kakao_id의 unique
+    // 제약 위반으로 하나만 insert에 성공할 수 있다. kakaoId로 재조회해서 진짜로
+    // 경쟁에서 진 것이면(동일 kakao_id 로그인이 이미 성공한 것) 정상 로그인으로
+    // 처리하고, 그게 아니면(다른 원인) 원래 에러를 던진다.
+    const [raced] = await db.select().from(users).where(eq(users.kakaoId, profile.kakaoId));
+    if (raced) return { ok: true, user: toPublic(raced) };
+    throw err;
+  }
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   return { ok: true, user: toPublic(row) };
 }
