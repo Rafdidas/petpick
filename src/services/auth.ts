@@ -41,20 +41,30 @@ export async function signup(db: Db, input: SignupInput): Promise<AuthResult> {
 
   const userId = ulid();
   const passwordHash = await hashPassword(input.password);
-  await dbBatch(db, [
-    db.insert(users).values({
-      id: userId,
-      email: input.email,
-      passwordHash,
-      name: input.name,
-      phone: input.phone,
-    }),
-    db.insert(userAgreements).values([
-      { userId, type: "tos", agreed: true },
-      { userId, type: "privacy", agreed: true },
-      { userId, type: "marketing", agreed: input.agreements.marketing },
-    ]),
-  ]);
+  try {
+    await dbBatch(db, [
+      db.insert(users).values({
+        id: userId,
+        email: input.email,
+        passwordHash,
+        name: input.name,
+        phone: input.phone,
+      }),
+      db.insert(userAgreements).values([
+        { userId, type: "tos", agreed: true },
+        { userId, type: "privacy", agreed: true },
+        { userId, type: "marketing", agreed: input.agreements.marketing },
+      ]),
+    ]);
+  } catch (err) {
+    // SELECT-then-INSERT는 원자적이지 않다 — 두 요청이 동시에 같은 이메일로
+    // 가입을 시도하면 둘 다 existing 체크를 통과한 뒤 users.email의 unique
+    // 제약 위반으로 하나만 insert에 성공할 수 있다. 재조회해서 진짜로 경쟁에서
+    // 진 것이면 EMAIL_EXISTS로 처리하고, 그게 아니면(다른 원인) 원래 에러를 던진다.
+    const [raced] = await db.select().from(users).where(eq(users.email, input.email));
+    if (raced) return { ok: false, code: "EMAIL_EXISTS" };
+    throw err;
+  }
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   return { ok: true, user: toPublic(row) };
 }
