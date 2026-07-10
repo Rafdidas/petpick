@@ -77,3 +77,39 @@ export async function login(db: Db, email: string, password: string): Promise<Au
   if (row.status === "withdrawn") return { ok: false, code: "WITHDRAWN" };
   return { ok: true, user: toPublic(row) };
 }
+
+export type KakaoProfile = { kakaoId: string; email: string | null; nickname: string };
+
+export async function kakaoLogin(db: Db, profile: KakaoProfile): Promise<AuthResult> {
+  const [byKakao] = await db.select().from(users).where(eq(users.kakaoId, profile.kakaoId));
+  if (byKakao) {
+    if (byKakao.status === "withdrawn") return { ok: false, code: "WITHDRAWN" };
+    return { ok: true, user: toPublic(byKakao) };
+  }
+
+  // 카카오가 이메일을 안 줄 수 있다 — 그 경우 충돌 불가능한 대체 이메일로 가입
+  const email = profile.email ?? `kakao_${profile.kakaoId}@placeholder.petpick`;
+  const [byEmail] = await db.select().from(users).where(eq(users.email, email));
+  if (byEmail) {
+    // 동일 이메일 기존 계정 자동 통합 금지 (설계서 9장) — 로그인 후 마이페이지에서 연동
+    return { ok: false, code: "EMAIL_CONFLICT" };
+  }
+
+  const userId = ulid();
+  await dbBatch(db, [
+    db.insert(users).values({
+      id: userId,
+      email,
+      kakaoId: profile.kakaoId,
+      name: profile.nickname,
+    }),
+    // 카카오 가입도 약관 동의 이력 필수 — 로그인 버튼 하단 고지 문구로 동의 갈음 (SC-08)
+    db.insert(userAgreements).values([
+      { userId, type: "tos", agreed: true },
+      { userId, type: "privacy", agreed: true },
+      { userId, type: "marketing", agreed: false },
+    ]),
+  ]);
+  const [row] = await db.select().from(users).where(eq(users.id, userId));
+  return { ok: true, user: toPublic(row) };
+}
