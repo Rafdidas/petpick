@@ -22,21 +22,26 @@ export default function LoginForm() {
     e.preventDefault();
     setPending(true);
     setError(null);
-    const res = await fetch("/api/v1/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    setPending(false);
-    if (res.ok) {
-      router.push("/");
-      router.refresh();
-      return;
+    try {
+      const res = await fetch("/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      setPending(false);
+      if (res.ok) {
+        router.push("/");
+        router.refresh();
+        return;
+      }
+      const body = (await res.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      setError(body?.error?.message ?? "로그인에 실패했어요");
+    } catch {
+      setPending(false);
+      setError("네트워크 연결을 확인해 주세요");
     }
-    const body = (await res.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
-    setError(body?.error?.message ?? "로그인에 실패했어요");
   }
 
   return (
