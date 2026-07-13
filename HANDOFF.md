@@ -92,6 +92,7 @@
 - **금액은 전부 INTEGER(원)**. 부동소수점 금지. 수수료·할인율은 bp(basis point) 정수.
 - **디자인 시스템은 금지 목록이 핵심**: 이모지 금지, 8px 이상 radius 금지, 색 뱃지 금지(sale red는 할인 전용), 그림자 금지, `~합니다` 금지. 무신사가 아니라 **29CM 톤**이다.
 - 리뷰가 order_item당 1건(unique)인 것은 버그가 아니라 **실구매 인증 정책** — Phase 2 펫 스냅의 신뢰 모델 토대이므로 완화 금지.
+- **관리자 계정 승격은 DB 직접 수정**: 가입 후 `wrangler d1 execute petpick-db --local --command "UPDATE users SET role='admin' WHERE email='<이메일>'"` (원격은 `--remote`). 관리자 판정은 세션이 아닌 DB 실시간 확인(`isActiveAdmin`)이므로 즉시 반영된다.
 
 ## 8. 다음 단계 (권장 진행)
 

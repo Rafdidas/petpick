@@ -1,17 +1,13 @@
 import { eq } from "drizzle-orm";
 import { jsonOk, jsonError } from "@/lib/api";
-import { requireUser } from "@/lib/auth";
-import { getEnv } from "@/lib/cf";
-import { createDb } from "@/db/index";
+import { requireUserContext } from "@/lib/handler";
 import { users } from "@/db/schema";
 
 export async function GET(request: Request): Promise<Response> {
-  const auth = await requireUser(request);
-  if (auth instanceof Response) return auth;
+  const ctx = await requireUserContext(request);
+  if (ctx instanceof Response) return ctx;
 
-  const env = await getEnv();
-  const db = createDb(env.DB);
-  const [row] = await db.select().from(users).where(eq(users.id, auth.userId));
+  const [row] = await ctx.db.select().from(users).where(eq(users.id, ctx.session.userId));
   if (!row || row.status === "withdrawn") {
     return jsonError("UNAUTHORIZED", "로그인이 필요해요", 401);
   }

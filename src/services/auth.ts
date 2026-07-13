@@ -124,3 +124,12 @@ export async function kakaoLogin(db: Db, profile: KakaoProfile): Promise<AuthRes
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   return { ok: true, user: toPublic(row) };
 }
+
+// 관리자 판정은 세션 캐시가 아닌 DB를 실시간 확인한다 — 강등·탈퇴 즉시 반영.
+export async function isActiveAdmin(db: Db, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ role: users.role, status: users.status })
+    .from(users)
+    .where(eq(users.id, userId));
+  return row?.role === "admin" && row?.status === "active";
+}
