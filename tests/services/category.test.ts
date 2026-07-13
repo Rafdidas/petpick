@@ -45,6 +45,30 @@ describe("category service", () => {
       await createCategory(db, { name: "x", slug: "x", parentId: "01X0000000000000000000000A", sortOrder: 0 }),
     ).toEqual({ ok: false, code: "INVALID_PARENT" });
   });
+
+  it("수정: 존재하지 않으면 NOT_FOUND, 수정 후 값 반영", async () => {
+    const db = createTestDb();
+    expect(await updateCategory(db, "01X0000000000000000000000A", { name: "수정됨" })).toEqual({
+      ok: false,
+      code: "NOT_FOUND",
+    });
+    const created = await createCategory(db, { name: "사료", slug: "feed", parentId: null, sortOrder: 1 });
+    if (!created.ok) throw new Error("setup");
+    const updated = await updateCategory(db, created.category.id, { name: "간식", sortOrder: 5 });
+    expect(updated.ok && updated.category.name === "간식" && updated.category.sortOrder === 5).toBe(true);
+  });
+
+  it("수정: slug 중복은 SLUG_EXISTS", async () => {
+    const db = createTestDb();
+    const first = await createCategory(db, { name: "사료", slug: "feed", parentId: null, sortOrder: 0 });
+    if (!first.ok) throw new Error("setup");
+    const second = await createCategory(db, { name: "간식", slug: "snack", parentId: null, sortOrder: 1 });
+    if (!second.ok) throw new Error("setup");
+    expect(await updateCategory(db, second.category.id, { slug: "feed" })).toEqual({
+      ok: false,
+      code: "SLUG_EXISTS",
+    });
+  });
 });
 
 describe("categoryInputSchema", () => {
