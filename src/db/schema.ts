@@ -84,3 +84,109 @@ export const addresses = sqliteTable(
   },
   (t) => [index("idx_addresses_user").on(t.userId)],
 );
+
+// ── 카탈로그 ──────────────────────────────────────────
+
+export const brands = sqliteTable("brands", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  commissionRate: integer("commission_rate").notNull().default(0), // bp (15% = 1500)
+  shippingFee: integer("shipping_fee").notNull().default(0), // 원
+  freeShippingThreshold: integer("free_shipping_threshold"), // 원, null = 무료배송 없음
+  bankName: text("bank_name"),
+  bankAccount: text("bank_account"),
+  accountHolder: text("account_holder"),
+  status: text("status", { enum: ["active", "hidden"] }).notNull().default("active"),
+  createdAt: createdAt(),
+});
+
+export const categories = sqliteTable("categories", {
+  id: id(),
+  parentId: text("parent_id"), // 자기참조 2단 트리 — FK 제약은 자기참조라 생략, 서비스에서 검증
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const products = sqliteTable(
+  "products",
+  {
+    id: id(),
+    brandId: text("brand_id")
+      .notNull()
+      .references(() => brands.id),
+    categoryId: text("category_id")
+      .notNull()
+      .references(() => categories.id),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    price: integer("price").notNull(), // 정가(원)
+    salePrice: integer("sale_price").notNull(), // 판매가(원)
+    isSubscribable: integer("is_subscribable", { mode: "boolean" }).notNull().default(false),
+    subscriptionDiscountRate: integer("subscription_discount_rate"), // bp, null = 전역 기본값(M2)
+    targetSpecies: text("target_species", { enum: ["dog", "cat", "all"] })
+      .notNull()
+      .default("all"),
+    targetAge: text("target_age", { enum: ["puppy", "adult", "senior", "all"] })
+      .notNull()
+      .default("all"),
+    targetWeightMinG: integer("target_weight_min_g"),
+    targetWeightMaxG: integer("target_weight_max_g"),
+    description: text("description"),
+    legalInfo: text("legal_info"), // 상품정보제공고시 JSON 문자열 (법정 표시)
+    status: text("status", { enum: ["selling", "soldout", "hidden"] })
+      .notNull()
+      .default("selling"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("idx_products_category_status").on(t.categoryId, t.status),
+    index("idx_products_species_status").on(t.targetSpecies, t.status),
+    index("idx_products_brand").on(t.brandId),
+  ],
+);
+
+export const productOptions = sqliteTable(
+  "product_options",
+  {
+    id: id(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    name: text("name").notNull(), // 예: "2kg / 연어"
+    extraPrice: integer("extra_price").notNull().default(0), // 원
+    stock: integer("stock").notNull().default(0), // 재고의 유일한 진실
+    status: text("status", { enum: ["active", "hidden"] }).notNull().default("active"),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("idx_product_options_product").on(t.productId)],
+);
+
+export const productImages = sqliteTable(
+  "product_images",
+  {
+    id: id(),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    r2Key: text("r2_key").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isThumbnail: integer("is_thumbnail", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [index("idx_product_images_product").on(t.productId)],
+);
+
+export const stockHistories = sqliteTable(
+  "stock_histories",
+  {
+    id: id(),
+    productOptionId: text("product_option_id")
+      .notNull()
+      .references(() => productOptions.id),
+    delta: integer("delta").notNull(),
+    reason: text("reason", { enum: ["order", "claim_restore", "admin_adjust"] }).notNull(),
+    refId: text("ref_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("idx_stock_histories_option").on(t.productOptionId)],
+);
