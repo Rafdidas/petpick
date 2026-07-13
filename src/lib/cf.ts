@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { SESSION_TTL_SECONDS } from "@/services/session";
 
-export type AppEnv = { DB: D1Database; SESSION_KV: KVNamespace };
+export type AppEnv = { DB: D1Database; SESSION_KV: KVNamespace; IMAGES_R2: R2Bucket };
 
 export async function getEnv(): Promise<AppEnv> {
   const { env } = await getCloudflareContext({ async: true });
