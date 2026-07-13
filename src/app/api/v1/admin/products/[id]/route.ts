@@ -38,7 +38,9 @@ export async function PATCH(
     const result = await updateProduct(ctx.db, id, parsed.data.base);
     if (!result.ok) {
       if (result.code === "NOT_FOUND") return jsonError("NOT_FOUND", "상품을 찾을 수 없어요", 404);
-      return jsonError("SLUG_EXISTS", "이미 있는 slug예요", 409);
+      if (result.code === "SLUG_EXISTS") return jsonError("SLUG_EXISTS", "이미 있는 slug예요", 409);
+      if (result.code === "PRICE_INVALID") return jsonError("PRICE_INVALID", "판매가는 정가 이하여야 해요", 400);
+      return jsonError(result.code, "브랜드 또는 카테고리를 찾을 수 없어요", 404);
     }
   }
   if (parsed.data.imageKeys) {

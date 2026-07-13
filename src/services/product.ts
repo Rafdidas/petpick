@@ -83,12 +83,30 @@ export async function updateProduct(
   db: Db,
   id: string,
   patch: Partial<z.infer<typeof productBaseObject>>,
-): Promise<{ ok: true } | { ok: false; code: "NOT_FOUND" | "SLUG_EXISTS" }> {
+): Promise<
+  | { ok: true }
+  | { ok: false; code: "NOT_FOUND" | "SLUG_EXISTS" | "PRICE_INVALID" | "BRAND_NOT_FOUND" | "CATEGORY_NOT_FOUND" }
+> {
   const [existing] = await db.select().from(products).where(eq(products.id, id));
   if (!existing) return { ok: false, code: "NOT_FOUND" };
   if (patch.slug && patch.slug !== existing.slug) {
     const [dup] = await db.select().from(products).where(eq(products.slug, patch.slug));
     if (dup) return { ok: false, code: "SLUG_EXISTS" };
+  }
+  if (patch.price !== undefined || patch.salePrice !== undefined) {
+    const effectivePrice = patch.price ?? existing.price;
+    const effectiveSalePrice = patch.salePrice ?? existing.salePrice;
+    if (!salePriceRule.fn({ price: effectivePrice, salePrice: effectiveSalePrice })) {
+      return { ok: false, code: "PRICE_INVALID" };
+    }
+  }
+  if (patch.brandId !== undefined) {
+    const [brand] = await db.select().from(brands).where(eq(brands.id, patch.brandId));
+    if (!brand) return { ok: false, code: "BRAND_NOT_FOUND" };
+  }
+  if (patch.categoryId !== undefined) {
+    const [category] = await db.select().from(categories).where(eq(categories.id, patch.categoryId));
+    if (!category) return { ok: false, code: "CATEGORY_NOT_FOUND" };
   }
   const { legalInfo, ...rest } = patch;
   await db

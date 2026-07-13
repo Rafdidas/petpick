@@ -10,7 +10,7 @@ import {
 } from "@/services/product";
 import { createBrand, brandInputSchema } from "@/services/brand";
 import { createCategory } from "@/services/category";
-import { productOptions, productImages, stockHistories } from "@/db/schema";
+import { products, productOptions, productImages, stockHistories } from "@/db/schema";
 import { createTestDb } from "../helpers/db";
 import type { Db } from "@/db/index";
 
@@ -171,5 +171,75 @@ describe("updateProduct / addOption / replaceProductImages", () => {
       .where(eq(productImages.productId, created.productId));
     expect(images).toHaveLength(1);
     expect(images[0].isThumbnail).toBe(true);
+  });
+
+  it("salePrice를 기존 price보다 높게 수정하면 PRICE_INVALID (DB 값 불변)", async () => {
+    const db = createTestDb();
+    const ids = await seed(db);
+    const created = await createProduct(db, productCreateSchema.parse({ ...validInput(), ...ids }));
+    if (!created.ok) throw new Error("seed");
+
+    expect(await updateProduct(db, created.productId, { salePrice: 999999 })).toEqual({
+      ok: false,
+      code: "PRICE_INVALID",
+    });
+    const [row] = await db.select().from(products).where(eq(products.id, created.productId));
+    expect(row.salePrice).toBe(27000);
+  });
+
+  it("price를 기존 salePrice보다 낮게 수정하면 PRICE_INVALID", async () => {
+    const db = createTestDb();
+    const ids = await seed(db);
+    const created = await createProduct(db, productCreateSchema.parse({ ...validInput(), ...ids }));
+    if (!created.ok) throw new Error("seed");
+
+    expect(await updateProduct(db, created.productId, { price: 500 })).toEqual({
+      ok: false,
+      code: "PRICE_INVALID",
+    });
+  });
+
+  it("price와 salePrice를 함께 유효한 조합으로 낮추면 성공한다", async () => {
+    const db = createTestDb();
+    const ids = await seed(db);
+    const created = await createProduct(db, productCreateSchema.parse({ ...validInput(), ...ids }));
+    if (!created.ok) throw new Error("seed");
+
+    expect(await updateProduct(db, created.productId, { price: 20000, salePrice: 18000 })).toEqual({
+      ok: true,
+    });
+  });
+
+  it("가격이 아닌 필드만 수정하는 경우 기존 가격 불변식과 무관하게 성공한다", async () => {
+    const db = createTestDb();
+    const ids = await seed(db);
+    const created = await createProduct(db, productCreateSchema.parse({ ...validInput(), ...ids }));
+    if (!created.ok) throw new Error("seed");
+
+    expect(await updateProduct(db, created.productId, { status: "soldout" })).toEqual({ ok: true });
+  });
+
+  it("존재하지 않는 brandId로 수정하면 BRAND_NOT_FOUND", async () => {
+    const db = createTestDb();
+    const ids = await seed(db);
+    const created = await createProduct(db, productCreateSchema.parse({ ...validInput(), ...ids }));
+    if (!created.ok) throw new Error("seed");
+
+    expect(await updateProduct(db, created.productId, { brandId: "01X0000000000000000000000A" })).toEqual({
+      ok: false,
+      code: "BRAND_NOT_FOUND",
+    });
+  });
+
+  it("존재하지 않는 categoryId로 수정하면 CATEGORY_NOT_FOUND", async () => {
+    const db = createTestDb();
+    const ids = await seed(db);
+    const created = await createProduct(db, productCreateSchema.parse({ ...validInput(), ...ids }));
+    if (!created.ok) throw new Error("seed");
+
+    expect(await updateProduct(db, created.productId, { categoryId: "01X0000000000000000000000A" })).toEqual({
+      ok: false,
+      code: "CATEGORY_NOT_FOUND",
+    });
   });
 });
