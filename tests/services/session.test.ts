@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createSession, getSession, deleteSession } from "@/services/session";
+import { createSession, getSession, deleteSession, SESSION_TTL_SECONDS } from "@/services/session";
 import { createFakeKv } from "../helpers/kv";
 
 describe("session service", () => {
@@ -45,5 +45,39 @@ describe("session service", () => {
     const kv = createFakeKv();
     await kv.put("session:badrole", JSON.stringify({ userId: "u1", role: "superadmin" }));
     expect(await getSession(kv, "badrole")).toBeNull();
+  });
+});
+
+describe("sliding TTL threshold", () => {
+  it("생성 직후 조회는 재기록하지 않는다 (남은 수명 > 절반)", async () => {
+    const kv = createFakeKv();
+    const token = await createSession(kv, { userId: "u1", role: "user" });
+    await getSession(kv, token);
+    await getSession(kv, token);
+    expect(kv.putLog).toHaveLength(1); // createSession의 1회뿐
+  });
+
+  it("남은 수명이 절반 미만이면 TTL을 갱신한다", async () => {
+    const kv = createFakeKv();
+    const soon = Math.floor(Date.now() / 1000) + 1000; // 절반(15일)보다 훨씬 작음
+    await kv.put(
+      "session:old",
+      JSON.stringify({ userId: "u1", role: "user", expiresAt: soon }),
+    );
+    const session = await getSession(kv, "old");
+    expect(session).toEqual({ userId: "u1", role: "user" });
+    const last = kv.putLog[kv.putLog.length - 1];
+    expect(last.opts?.expirationTtl).toBe(SESSION_TTL_SECONDS);
+    const stored = JSON.parse(last.value) as { expiresAt: number };
+    expect(stored.expiresAt).toBeGreaterThan(soon);
+  });
+
+  it("expiresAt이 없는 레거시 세션은 즉시 갱신한다", async () => {
+    const kv = createFakeKv();
+    await kv.put("session:legacy", JSON.stringify({ userId: "u1", role: "admin" }));
+    expect(await getSession(kv, "legacy")).toEqual({ userId: "u1", role: "admin" });
+    expect(kv.putLog.length).toBeGreaterThanOrEqual(1);
+    const stored = JSON.parse(kv.putLog[kv.putLog.length - 1].value) as { expiresAt?: number };
+    expect(typeof stored.expiresAt).toBe("number");
   });
 });
