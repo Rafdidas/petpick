@@ -9,7 +9,7 @@ export type ProductListItem = {
   brandName: string;
   price: number;
   salePrice: number;
-  status: "selling" | "soldout";
+  status: "selling" | "soldout" | "hidden";
   thumbnailKey: string | null;
 };
 
@@ -126,7 +126,6 @@ export async function listProducts(
 
   const items: ProductListItem[] = page.map((r) => ({
     ...r,
-    status: r.status as "selling" | "soldout",
     thumbnailKey: thumbMap.get(r.id) ?? null,
   }));
 

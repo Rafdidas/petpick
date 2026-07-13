@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { eq } from "drizzle-orm";
 import {
   listProducts,
   getProductDetail,
@@ -8,6 +9,7 @@ import {
 import { createBrand, brandInputSchema } from "@/services/brand";
 import { createCategory } from "@/services/category";
 import { createProduct, productCreateSchema } from "@/services/product";
+import { products } from "@/db/schema";
 import { createTestDb } from "../helpers/db";
 import type { Db } from "@/db/index";
 
@@ -93,6 +95,63 @@ describe("listProducts", () => {
     await seedCatalog(db);
     expect((await listProducts(db, { includeHidden: true })).items).toHaveLength(5);
   });
+
+  it("includeHidden 조회 시 hidden 상품의 status는 'hidden' 그대로 반환된다", async () => {
+    const db = createTestDb();
+    await seedCatalog(db);
+    const { items } = await listProducts(db, { includeHidden: true });
+    const hidden = items.find((i) => i.slug === "hidden-item");
+    expect(hidden).toBeDefined();
+    expect(hidden!.status).toBe("hidden");
+  });
+
+  it("동일 salePrice 상품들은 커서 페이지네이션에서 중복·누락 없이 모두 조회된다", async () => {
+    const db = createTestDb();
+    const brand = await createBrand(db, brandInputSchema.parse({ name: "타이브랜드", shippingFee: 0, freeShippingThreshold: null }));
+    const cat = await createCategory(db, { name: "간식", slug: "snack", parentId: null, sortOrder: 0 });
+    if (!brand.ok || !cat.ok) throw new Error("seed");
+
+    const mkTied = (name: string, slug: string) =>
+      createProduct(
+        db,
+        productCreateSchema.parse({
+          brandId: brand.brand.id,
+          categoryId: cat.category.id,
+          name,
+          slug,
+          price: 10000,
+          salePrice: 10000,
+          options: [{ name: "기본", extraPrice: 0, stock: 5, sortOrder: 0 }],
+          imageKeys: [],
+        }),
+      );
+
+    await mkTied("타이 상품 A", "tie-a");
+    await mkTied("타이 상품 B", "tie-b");
+    await mkTied("타이 상품 C", "tie-c");
+
+    const page1 = await listProducts(db, { sort: "price_asc", limit: 2, categorySlug: "snack" });
+    expect(page1.items).toHaveLength(2);
+    expect(page1.nextCursor).not.toBeNull();
+
+    const page2 = await listProducts(db, {
+      sort: "price_asc",
+      limit: 2,
+      categorySlug: "snack",
+      cursor: page1.nextCursor!,
+    });
+    expect(page2.items.length).toBeGreaterThan(0);
+
+    const page1Ids = page1.items.map((i) => i.id);
+    const page2Ids = page2.items.map((i) => i.id);
+    const overlap = page1Ids.filter((id) => page2Ids.includes(id));
+    expect(overlap).toEqual([]);
+
+    const allIds = new Set([...page1Ids, ...page2Ids]);
+    expect(allIds.size).toBe(3);
+    const allSlugs = [...page1.items, ...page2.items].map((i) => i.slug).sort();
+    expect(allSlugs).toEqual(["tie-a", "tie-b", "tie-c"]);
+  });
 });
 
 describe("getProductDetail", () => {
@@ -113,6 +172,59 @@ describe("getProductDetail", () => {
     await seedCatalog(db);
     expect(await getProductDetail(db, "hidden-item")).toBeNull();
     expect(await getProductDetail(db, "nope")).toBeNull();
+  });
+
+  it("legalInfo가 유효한 JSON이면 파싱된 객체를 반환한다", async () => {
+    const db = createTestDb();
+    const { brandId } = await seedCatalog(db);
+    const cat = await createCategory(db, { name: "간식2", slug: "snack2", parentId: null, sortOrder: 0 });
+    if (!cat.ok) throw new Error("seed");
+    const legalInfo = { 원산지: "국내산", 중량: "2kg" };
+    const created = await createProduct(
+      db,
+      productCreateSchema.parse({
+        brandId,
+        categoryId: cat.category.id,
+        name: "법정고시 상품",
+        slug: "legal-info-item",
+        price: 10000,
+        salePrice: 10000,
+        options: [{ name: "기본", extraPrice: 0, stock: 5, sortOrder: 0 }],
+        imageKeys: [],
+        legalInfo,
+      }),
+    );
+    if (!created.ok) throw new Error("create");
+
+    const detail = await getProductDetail(db, "legal-info-item");
+    expect(detail).not.toBeNull();
+    expect(detail!.legalInfo).toEqual(legalInfo);
+  });
+
+  it("legalInfo가 손상된 JSON이면 null로 안전하게 처리된다", async () => {
+    const db = createTestDb();
+    const { brandId } = await seedCatalog(db);
+    const cat = await createCategory(db, { name: "간식3", slug: "snack3", parentId: null, sortOrder: 0 });
+    if (!cat.ok) throw new Error("seed");
+    const created = await createProduct(
+      db,
+      productCreateSchema.parse({
+        brandId,
+        categoryId: cat.category.id,
+        name: "손상된 법정고시 상품",
+        slug: "broken-legal-info-item",
+        price: 10000,
+        salePrice: 10000,
+        options: [{ name: "기본", extraPrice: 0, stock: 5, sortOrder: 0 }],
+        imageKeys: [],
+      }),
+    );
+    if (!created.ok) throw new Error("create");
+    await db.update(products).set({ legalInfo: "{not valid json" }).where(eq(products.id, created.productId));
+
+    const detail = await getProductDetail(db, "broken-legal-info-item");
+    expect(detail).not.toBeNull();
+    expect(detail!.legalInfo).toBeNull();
   });
 });
 
